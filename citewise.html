@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CiteWise — Agentic RAG Research Assistant | Nikita Ranshur</title>
+  <meta name="description" content="Case study and live demo for CiteWise: an Agentic RAG research assistant with multi-source routing, Pydantic structured briefings, and LLM claim verification." />
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --bg-card: #111827;
+      --bg-card-alt: #161f33;
+      --border: #1f2937;
+      --border-accent: #334155;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --purple: #a78bfa;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(11, 15, 25, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 64px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+
+    .brand span {
+      color: var(--accent);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 22px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .hero {
+      padding: 72px 0 56px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--purple);
+      margin-bottom: 12px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 4vw, 2.9rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+    }
+
+    .hero p {
+      max-width: 760px;
+      color: var(--text-muted);
+      font-size: 1.08rem;
+      margin-bottom: 28px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 19px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.94rem;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #06101d;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border-accent);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h2 {
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .section-lead {
+      color: var(--text-muted);
+      margin-bottom: 28px;
+      max-width: 760px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-accent);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .metric-val {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--green);
+      margin-bottom: 4px;
+    }
+
+    .metric-lbl {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .screenshot-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border-accent);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .screenshot-wrap img {
+      width: 100%;
+      display: block;
+    }
+
+    .caption {
+      padding: 12px 16px;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      background: var(--bg-card-alt);
+      border-top: 1px solid var(--border);
+    }
+
+    /* Architecture Flow */
+    .flow-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .flow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .node {
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border-accent);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+
+    .node.accent {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .node.verify {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .arrow {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    /* Feature Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+
+    .info-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+    }
+
+    .info-card h3 {
+      font-size: 1.05rem;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .info-card p {
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 24px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.93rem;
+    }
+
+    th, td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--bg-card-alt);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    td {
+      color: var(--text-muted);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .callout {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 10px;
+      padding: 16px 20px;
+      color: var(--text-muted);
+      font-size: 0.93rem;
+    }
+
+    .callout strong {
+      color: var(--text);
+    }
+
+    .tech-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border-accent);
+      padding: 6px 13px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    footer {
+      padding: 32px 0;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container nav">
+      <a href="index.html" class="brand">← Nikita<span>.AI</span></a>
+      <ul class="nav-links">
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#evaluation">Benchmarks</a></li>
+        <li><a href="#stack">Tech Stack</a></li>
+        <li><a href="index.html">All Projects</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="tag">Project Case Study · Agentic RAG &amp; Claim Verification</div>
+        <h1>CiteWise: Agentic RAG Research Assistant</h1>
+        <p>
+          An AI research assistant that prioritizes your own uploaded PDFs before falling back to arXiv, Wikipedia, or web search, outputs Pydantic-validated briefings, and runs an independent second LLM pass to verify every claim against retrieved evidence.
+        </p>
+        <div class="actions">
+          <a href="https://nikita-citewise.streamlit.app/" target="_blank" rel="noopener" class="btn btn-primary">Open Live Demo</a>
+          <a href="https://github.com/nikitaranshur98-stack/citewise" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Source</a>
+          <a href="index.html" class="btn btn-secondary">Back to Portfolio</a>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="container">
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-val">6 / 6</div>
+            <div class="metric-lbl">Correct Multi-Tool Agent Routing</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">92% (12/13)</div>
+            <div class="metric-lbl">Claims Verified Supported (0 Unsupported)</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">0.875 MRR</div>
+            <div class="metric-lbl">Hard Chunk Retrieval (100% Hit@5)</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">0.958 MRR</div>
+            <div class="metric-lbl">Page-Match Retrieval (92% Hit@1)</div>
+          </div>
+        </div>
+
+        <div class="screenshot-wrap">
+          <img
+            src="https://raw.githubusercontent.com/nikitaranshur98-stack/citewise/main/docs/screenshot-document.png"
+            alt="CiteWise interface showing verified claims and PDF page citations"
+            onerror="this.parentElement.style.display='none'"
+          />
+          <div class="caption">
+            Live CiteWise interface showing claim-level verification badges, model confidence, and exact source page citations.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="container">
+        <h2>System Architecture &amp; Design Decisions</h2>
+        <p class="section-lead">
+          Built to solve two common RAG failure modes: unverified hallucinations and memory contamination where past model answers get retrieved as source facts.
+        </p>
+
+        <div class="flow-card">
+          <div class="flow-row">
+            <span class="node">User Question</span>
+            <span class="arrow">→</span>
+            <span class="node">Follow-Up Rewriter (Last 3 Turns)</span>
+            <span class="arrow">→</span>
+            <span class="node accent">LangChain Tool Router</span>
+            <span class="arrow">→</span>
+            <span class="node">Chroma PDF / arXiv / Wiki / Web</span>
+            <span class="arrow">→</span>
+            <span class="node">Pydantic Briefing</span>
+            <span class="arrow">→</span>
+            <span class="node verify">Verifier LLM Pass</span>
+            <span class="arrow">→</span>
+            <span class="node">SQLite + Isolated Memory Index</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="info-card">
+            <h3>1. Document-First Tool Routing</h3>
+            <p>
+              The agent searches the local Chroma vector store first so private PDFs take priority, falling back to arXiv, Wikipedia, or DuckDuckGo web search only when local evidence is insufficient.
+            </p>
+          </div>
+          <div class="info-card">
+            <h3>2. Two-Pass Claim Verification</h3>
+            <p>
+              After generating a structured briefing (summary, individual claims, sources, and confidence), a separate verifier pass judges each claim strictly against the retrieved passages as supported, partial, or unsupported.
+            </p>
+          </div>
+          <div class="info-card">
+            <h3>3. Isolated Vector Collections</h3>
+            <p>
+              Uploaded documents and past research answers live in separate Chroma collections, ensuring old AI-generated answers can never be retrieved as primary source evidence for future questions.
+            </p>
+          </div>
+          <div class="info-card">
+            <h3>4. Context-Aware Follow-Ups</h3>
+            <p>
+              Elliptical or referential follow-ups (such as "the second claim") are rewritten into standalone queries using the last 3 conversation turns before retrieval and verification run.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="evaluation">
+      <div class="container">
+        <h2>Measured Retrieval &amp; Pipeline Benchmarks</h2>
+        <p class="section-lead">
+          Evaluated against the 19-page original RAG paper (Lewis et al., 2020) across 12-question retrieval sets and a 6-question end-to-end multi-tool pipeline benchmark.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Retrieval Benchmark</th>
+                <th>Search Method</th>
+                <th>Hit@1</th>
+                <th>Hit@5</th>
+                <th>MRR</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Page match (Easy set, 12 Qs)</td>
+                <td>Vector only</td>
+                <td>92%</td>
+                <td>100%</td>
+                <td>0.958</td>
+              </tr>
+              <tr>
+                <td>Page match (Easy set, 12 Qs)</td>
+                <td>Hybrid (BM25 + vector)</td>
+                <td>92%</td>
+                <td>92%</td>
+                <td>0.917</td>
+              </tr>
+              <tr>
+                <td>Chunk match (Hard set, 12 Qs)</td>
+                <td>Vector only</td>
+                <td>75%</td>
+                <td>100%</td>
+                <td>0.875</td>
+              </tr>
+              <tr>
+                <td>Chunk match (Hard set, 12 Qs)</td>
+                <td>Hybrid (BM25 + vector)</td>
+                <td>75%</td>
+                <td>100%</td>
+                <td>0.875</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <strong>Key Engineering Takeaway:</strong> Hybrid search added complexity without improving Hit@5 or MRR over dense vector search on this corpus, and top-4 vector chunks already contained the target passage for every hard-set question—so the production pipeline kept vector retrieval without an unnecessary reranker. In the full pipeline test, the verifier caught a real attribution error where the generator linked general language-model job-automation risks specifically to RAG, flagging that claim as <em>partial</em>.
+        </div>
+      </div>
+    </section>
+
+    <section id="stack">
+      <div class="container">
+        <h2>Technology Stack</h2>
+        <div class="tech-list">
+          <span class="pill">Python 3.12</span>
+          <span class="pill">LangChain</span>
+          <span class="pill">Gemini 3.8 Flash</span>
+          <span class="pill">gemini-embedding-001</span>
+          <span class="pill">ChromaDB</span>
+          <span class="pill">Pydantic</span>
+          <span class="pill">SQLite</span>
+          <span class="pill">arXiv &amp; Wikipedia Tools</span>
+          <span class="pill">Streamlit</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      CiteWise · Built by Nikita Ranshur · <a href="index.html">Return to Main Portfolio</a>
+    </div>
+  </footer>
+
+</body>
+</html>
